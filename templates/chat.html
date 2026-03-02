@@ -1,16 +1,39 @@
 {% extends "base.html" %}
 {% block content %}
-<div class="glass-card" style="width:650px;">
+
+<div class="glass-card" style="width:700px;">
     <h1>🤖 AI Assistant</h1>
 
-    <form method="POST" style="display:flex; gap:10px;">
-        <input name="message" placeholder="Ask something..." style="flex:1;">
-        <button type="submit">Send</button>
+    <form method="POST">
+        <textarea name="message" placeholder="Ask me anything..." required
+                  style="width:100%; padding:15px; border-radius:12px; 
+                  background:rgba(255,255,255,0.05); color:white;
+                  border:1px solid rgba(255,255,255,0.2);
+                  resize:none; height:100px;"></textarea>
+
+        <button type="submit"
+                style="margin-top:15px; width:100%; padding:14px;
+                border:none; border-radius:12px;
+                background:linear-gradient(90deg,#00c6ff,#0072ff);
+                color:white; font-weight:bold;">
+            Send ✨
+        </button>
     </form>
 
     {% if response %}
-    <div style="margin-top:20px; padding:15px; background:rgba(255,255,255,0.08); border-radius:12px;">
-        {{ response }}
+    <div style="margin-top:25px; padding:15px;
+                background:rgba(255,255,255,0.05);
+                border-radius:12px;">
+        <h3>AI Response:</h3>
+        <p style="white-space:pre-wrap;">{{ response }}</p>
+    </div>
+    {% endif %}
+
+    {% if audio_file %}
+    <div style="margin-top:15px;">
+        <audio controls autoplay>
+            <source src="{{ audio_file }}" type="audio/mpeg">
+        </audio>
     </div>
     {% endif %}
 
@@ -18,4 +41,5 @@
         <a href="/dashboard">← Back</a>
     </div>
 </div>
+
 {% endblock %}

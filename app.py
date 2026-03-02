@@ -155,28 +155,39 @@ def chat():
         return redirect("/login")
 
     response_text = ""
+    audio_file = None
 
     if request.method == "POST":
         msg = request.form["message"]
 
+        # Text response
         response = client.chat.completions.create(
             model="gpt-4o-mini",
             messages=[
-                {
-                    "role":"system",
-                    "content":"You are a premium AI assistant. Speak elegantly with smart emojis."
-                },
-                {
-                    "role":"user",
-                    "content":msg
-                }
+                {"role":"system",
+                 "content":"You are a premium AI assistant. Speak elegantly with smart emojis."},
+                {"role":"user","content":msg}
             ]
         )
 
         response_text = response.choices[0].message.content
 
-    return render_template("chat.html", response=response_text)
+        # Generate voice
+        speech = client.audio.speech.create(
+            model="gpt-4o-mini-tts",
+            voice="alloy",
+            input=response_text
+        )
 
+        audio_path = os.path.join("static", "reply.mp3")
+        os.makedirs("static", exist_ok=True)
+
+        with open(audio_path, "wb") as f:
+            f.write(speech.content)
+
+        audio_file = "/static/reply.mp3"
+
+    return render_template("chat.html", response=response_text, audio_file=audio_file)
 @app.route("/logout")
 def logout():
     session.clear()
