@@ -8,9 +8,10 @@ from openai import OpenAI
 
 app = Flask(__name__)
 app.secret_key = "super_secure_secret_key"
-
 app.config["UPLOAD_FOLDER"] = "uploads"
+
 os.makedirs("uploads", exist_ok=True)
+os.makedirs("static", exist_ok=True)
 
 client = OpenAI(api_key=os.environ.get("OPENAI_API_KEY"))
 
@@ -28,14 +29,6 @@ def init_db():
     )
     """)
 
-    c.execute("""
-    CREATE TABLE IF NOT EXISTS files (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        user_id INTEGER,
-        filename TEXT
-    )
-    """)
-
     conn.commit()
     conn.close()
 
@@ -47,6 +40,7 @@ init_db()
 def home():
     return redirect("/login")
 
+# ---------- REGISTER ----------
 @app.route("/register", methods=["GET","POST"])
 def register():
     if request.method == "POST":
@@ -68,6 +62,7 @@ def register():
 
     return render_template("register.html")
 
+# ---------- LOGIN ----------
 @app.route("/login", methods=["GET","POST"])
 def login():
     if request.method == "POST":
@@ -88,25 +83,21 @@ def login():
 
     return render_template("login.html")
 
+# ---------- DASHBOARD ----------
 @app.route("/dashboard")
 def dashboard():
     if "user_id" not in session:
         return redirect("/login")
 
-    conn = sqlite3.connect("archive.db")
-    c = conn.cursor()
-    c.execute("SELECT filename FROM files WHERE user_id=?", (session["user_id"],))
-    files = c.fetchall()
-    conn.close()
+    return render_template("dashboard.html")
 
-    return render_template("dashboard.html", files=files)
-
+# ---------- UPLOAD ----------
 @app.route("/upload", methods=["GET","POST"])
 def upload():
     if "user_id" not in session:
         return redirect("/login")
 
-    ai_description = ""
+    message = ""
 
     if request.method == "POST":
         file = request.files.get("file")
@@ -116,39 +107,12 @@ def upload():
             path = os.path.join(app.config["UPLOAD_FOLDER"], filename)
             file.save(path)
 
-            with open(path, "rb") as img:
-                base64_img = base64.b64encode(img.read()).decode("utf-8")
+            session["uploaded_file"] = filename
+            message = "File uploaded successfully ✅"
 
-            response = client.responses.create(
-                model="gpt-4.1-mini",
-                input=[{
-                    "role": "user",
-                    "content": [
-                        {
-                            "type": "input_text",
-                            "text": "List detected objects first, then provide a premium styled intelligent description with emojis."
-                        },
-                        {
-                            "type": "input_image",
-                            "image_url": f"data:image/jpeg;base64,{base64_img}"
-                        }
-                    ]
-                }]
-            )
+    return render_template("upload.html", message=message)
 
-            ai_description = response.output[0].content[0].text
-
-            conn = sqlite3.connect("archive.db")
-            c = conn.cursor()
-            c.execute(
-                "INSERT INTO files (user_id,filename) VALUES (?,?)",
-                (session["user_id"], filename)
-            )
-            conn.commit()
-            conn.close()
-
-    return render_template("upload.html", ai_description=ai_description)
-
+# ---------- CHAT ----------
 @app.route("/chat", methods=["GET","POST"])
 def chat():
     if "user_id" not in session:
@@ -160,17 +124,45 @@ def chat():
     if request.method == "POST":
         msg = request.form["message"]
 
-        # Text response
-        response = client.chat.completions.create(
-            model="gpt-4o-mini",
-            messages=[
-                {"role":"system",
-                 "content":"You are a premium AI assistant. Speak elegantly with smart emojis."},
-                {"role":"user","content":msg}
-            ]
-        )
+        # If image uploaded → analyze image
+        if "uploaded_file" in session:
+            filename = session["uploaded_file"]
+            path = os.path.join(app.config["UPLOAD_FOLDER"], filename)
 
-        response_text = response.choices[0].message.content
+            if os.path.exists(path):
+                with open(path, "rb") as img:
+                    base64_img = base64.b64encode(img.read()).decode("utf-8")
+
+                response = client.responses.create(
+                    model="gpt-4.1-mini",
+                    input=[{
+                        "role": "user",
+                        "content": [
+                            {"type": "input_text",
+                             "text": f"User question: {msg}. Analyze the uploaded image carefully and answer."},
+                            {"type": "input_image",
+                             "image_url": {
+                                 "url": f"data:image/jpeg;base64,{base64_img}"
+                             }}
+                        ]
+                    }]
+                )
+
+                response_text = response.output_text
+            else:
+                response_text = "Uploaded file not found."
+        else:
+            # Normal chat
+            response = client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=[
+                    {"role":"system",
+                     "content":"You are a luxury AI assistant."},
+                    {"role":"user","content":msg}
+                ]
+            )
+
+            response_text = response.choices[0].message.content
 
         # Generate voice
         speech = client.audio.speech.create(
@@ -180,14 +172,16 @@ def chat():
         )
 
         audio_path = os.path.join("static", "reply.mp3")
-        os.makedirs("static", exist_ok=True)
-
         with open(audio_path, "wb") as f:
             f.write(speech.content)
 
         audio_file = "/static/reply.mp3"
 
-    return render_template("chat.html", response=response_text, audio_file=audio_file)
+    return render_template("chat.html",
+                           response=response_text,
+                           audio_file=audio_file)
+
+# ---------- LOGOUT ----------
 @app.route("/logout")
 def logout():
     session.clear()
