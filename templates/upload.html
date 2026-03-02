@@ -1,32 +1,22 @@
-<!DOCTYPE html>
-<html>
-<head>
-<title>Upload</title>
-</head>
-<body style="background:#141e30;color:white;text-align:center;">
+{% extends "base.html" %}
+{% block content %}
+<div class="glass-card" style="width:600px;">
+    <h1>📸 Image Intelligence</h1>
 
-<h1>📸 Upload Image</h1>
+    <form method="POST" enctype="multipart/form-data">
+        <input type="file" name="file">
+        <button type="submit">Analyze Image ✨</button>
+    </form>
 
-<form method="POST" enctype="multipart/form-data">
-    <input type="file" name="file"><br><br>
-    <button type="submit">Upload 🚀</button>
-</form>
+    {% if ai_description %}
+    <div style="margin-top:25px; padding:15px; background:rgba(255,255,255,0.08); border-radius:12px;">
+        <h3>AI Analysis:</h3>
+        <p style="margin-top:10px;">{{ ai_description }}</p>
+    </div>
+    {% endif %}
 
-{% if detections %}
-<h2>YOLO Detections:</h2>
-<ul>
-{% for d in detections %}
-    <li>{{ d }}</li>
-{% endfor %}
-</ul>
-{% endif %}
-
-{% if ai_description %}
-<h2>AI Description:</h2>
-<p>{{ ai_description }}</p>
-{% endif %}
-
-<a href="/dashboard">Back</a>
-
-</body>
-</html>
+    <div style="margin-top:20px;">
+        <a href="/dashboard">← Back to Dashboard</a>
+    </div>
+</div>
+{% endblock %}

@@ -1,23 +1,21 @@
-<!DOCTYPE html>
-<html>
-<head>
-<title>AI Chat</title>
-</head>
-<body style="background:#000;color:white;text-align:center;padding-top:50px;">
+{% extends "base.html" %}
+{% block content %}
+<div class="glass-card" style="width:650px;">
+    <h1>🤖 AI Assistant</h1>
 
-<h1>🤖 AI Chat</h1>
+    <form method="POST" style="display:flex; gap:10px;">
+        <input name="message" placeholder="Ask something..." style="flex:1;">
+        <button type="submit">Send</button>
+    </form>
 
-<form method="POST">
-    <input name="message" style="width:300px;">
-    <button type="submit">Ask ✨</button>
-</form>
+    {% if response %}
+    <div style="margin-top:20px; padding:15px; background:rgba(255,255,255,0.08); border-radius:12px;">
+        {{ response }}
+    </div>
+    {% endif %}
 
-{% if response %}
-<h2>Response:</h2>
-<p>{{ response }}</p>
-{% endif %}
-
-<a href="/dashboard">Back</a>
-
-</body>
-</html>
+    <div style="margin-top:20px;">
+        <a href="/dashboard">← Back</a>
+    </div>
+</div>
+{% endblock %}
