@@ -1,0 +1,8 @@
+flask
+openai
+python-dotenv
+werkzeug
+ultralytics
+opencv-python-headless
+pillow
+gunicorn

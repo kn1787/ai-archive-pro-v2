@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>AI Chat</title>
+</head>
+<body style="background:#000;color:white;text-align:center;padding-top:50px;">
+
+<h1>🤖 AI Chat</h1>
+
+<form method="POST">
+    <input name="message" style="width:300px;">
+    <button type="submit">Ask ✨</button>
+</form>
+
+{% if response %}
+<h2>Response:</h2>
+<p>{{ response }}</p>
+{% endif %}
+
+<a href="/dashboard">Back</a>
+
+</body>
+</html>

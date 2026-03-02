@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Dashboard</title>
+</head>
+<body style="background:#0f2027;color:white;text-align:center;">
+
+<h1>📂 Your Dashboard</h1>
+
+<a href="/upload">Upload Image 📸</a> |
+<a href="/chat">AI Chat 🤖</a> |
+<a href="/logout">Logout ❌</a>
+
+<h2>Your Files:</h2>
+
+<ul>
+{% for file in files %}
+    <li>{{ file[0] }}</li>
+{% endfor %}
+</ul>
+
+</body>
+</html>
