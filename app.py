@@ -102,16 +102,19 @@ def upload():
     if request.method == "POST":
         file = request.files.get("file")
 
-        if file and file.filename != "":
+        if file and file.filename:
             filename = secure_filename(file.filename)
-            path = os.path.join(app.config["UPLOAD_FOLDER"], filename)
+
+            upload_folder = os.path.join(os.getcwd(), "uploads")
+            os.makedirs(upload_folder, exist_ok=True)
+
+            path = os.path.join(upload_folder, filename)
             file.save(path)
 
             session["uploaded_file"] = filename
             message = "File uploaded successfully ✅"
 
     return render_template("upload.html", message=message)
-
 # ---------- CHAT ----------
 @app.route("/chat", methods=["GET","POST"])
 def chat():
@@ -122,65 +125,67 @@ def chat():
     audio_file = None
 
     if request.method == "POST":
-        msg = request.form["message"]
+        try:
+            msg = request.form["message"]
 
-        # If image uploaded → analyze image
-        if "uploaded_file" in session:
-            filename = session["uploaded_file"]
-            path = os.path.join(app.config["UPLOAD_FOLDER"], filename)
+            if "uploaded_file" in session:
+                filename = session["uploaded_file"]
+                upload_folder = os.path.join(os.getcwd(), "uploads")
+                path = os.path.join(upload_folder, filename)
 
-            if os.path.exists(path):
-                with open(path, "rb") as img:
-                    base64_img = base64.b64encode(img.read()).decode("utf-8")
+                if os.path.exists(path):
+                    with open(path, "rb") as img:
+                        base64_img = base64.b64encode(img.read()).decode("utf-8")
 
-                response = client.responses.create(
-                    model="gpt-4.1-mini",
-                    input=[{
-                        "role": "user",
-                        "content": [
-                            {"type": "input_text",
-                             "text": f"User question: {msg}. Analyze the uploaded image carefully and answer."},
-                            {"type": "input_image",
-                             "image_url": {
-                                 "url": f"data:image/jpeg;base64,{base64_img}"
-                             }}
-                        ]
-                    }]
-                )
+                    response = client.responses.create(
+                        model="gpt-4.1-mini",
+                        input=[{
+                            "role": "user",
+                            "content": [
+                                {"type": "input_text",
+                                 "text": f"User question: {msg}. Analyze this image carefully."},
+                                {"type": "input_image",
+                                 "image_url": {
+                                     "url": f"data:image/jpeg;base64,{base64_img}"
+                                 }}
+                            ]
+                        }]
+                    )
 
-                response_text = response.output_text
+                    response_text = response.output_text
+                else:
+                    response_text = "Uploaded file not found on server."
             else:
-                response_text = "Uploaded file not found."
-        else:
-            # Normal chat
-            response = client.chat.completions.create(
-                model="gpt-4o-mini",
-                messages=[
-                    {"role":"system",
-                     "content":"You are a luxury AI assistant."},
-                    {"role":"user","content":msg}
-                ]
+                response = client.chat.completions.create(
+                    model="gpt-4o-mini",
+                    messages=[
+                        {"role":"system","content":"You are a luxury AI assistant."},
+                        {"role":"user","content":msg}
+                    ]
+                )
+                response_text = response.choices[0].message.content
+
+            # Voice generation (safe)
+            speech = client.audio.speech.create(
+                model="gpt-4o-mini-tts",
+                voice="alloy",
+                input=response_text
             )
 
-            response_text = response.choices[0].message.content
+            os.makedirs("static", exist_ok=True)
+            audio_path = os.path.join("static", "reply.mp3")
 
-        # Generate voice
-        speech = client.audio.speech.create(
-            model="gpt-4o-mini-tts",
-            voice="alloy",
-            input=response_text
-        )
+            with open(audio_path, "wb") as f:
+                f.write(speech.content)
 
-        audio_path = os.path.join("static", "reply.mp3")
-        with open(audio_path, "wb") as f:
-            f.write(speech.content)
+            audio_file = "/static/reply.mp3"
 
-        audio_file = "/static/reply.mp3"
+        except Exception as e:
+            response_text = f"Technical error: {str(e)}"
 
     return render_template("chat.html",
                            response=response_text,
                            audio_file=audio_file)
-
 # ---------- LOGOUT ----------
 @app.route("/logout")
 def logout():
